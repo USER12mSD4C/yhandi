@@ -1,0 +1,14 @@
+[package]
+name = "yhandi_ide"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+yhandi_engine = { path = "../yhandi_engine" }
+winit = { version = "0.30", features = ["rwh_06"] }
+glam = "0.25"
+env_logger = "0.11"
+portable-pty = "0.8"
+arboard = "3.4"
+rfd = "0.14"
+libc = "0.2"

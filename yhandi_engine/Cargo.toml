@@ -1,0 +1,21 @@
+[package]
+name = "yhandi_engine"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+ash = "0.38"
+ash-window = "0.13"
+winit = { version = "0.30", features = ["rwh_06"] }
+raw-window-handle = "0.6"
+glam = { version = "0.25", features = ["bytemuck"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+gpu-allocator = { version = "0.28.0", features = ["vulkan"] }
+fontdue = "0.9"
+fontdb = "0.16"
+image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4"
+env_logger = "0.11"
+glow = "0.14"
+glutin = "0.32"
+glutin-winit = "0.5"

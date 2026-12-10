@@ -1,0 +1,3 @@
+[workspace]
+members = ["yhandi_engine", "yhandi_ide"]
+resolver = "2"
