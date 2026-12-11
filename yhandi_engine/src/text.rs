@@ -30,7 +30,10 @@ pub const BASELINE_Y: f32 = 36.0;
 #[derive(Clone, Copy, Default)]
 pub struct GlyphMetrics {
     pub advance: f32,
-    /// Bottom of the ink relative to the baseline (positive is above it).
+    /// Ink bounds at [`ATLAS_FONT_SIZE`]: width, left edge, and bottom
+    /// relative to the baseline (positive is above it).
+    pub width: f32,
+    pub xmin: f32,
     pub ymin: f32,
     pub height: f32,
 }
@@ -148,6 +151,8 @@ impl FontAtlas {
                 (c as u32, font_type),
                 GlyphMetrics {
                     advance: metrics.advance_width,
+                    width: metrics.width as f32,
+                    xmin: metrics.bounds.xmin as f32,
                     ymin: metrics.bounds.ymin as f32,
                     height: metrics.height as f32,
                 },
@@ -389,7 +394,7 @@ fn unicode_chars() -> Vec<char> {
         0xe0cb, 0xe31d, 0xe02b, 0xf01f, 0xe8b8, 0xea21, 0xea22, 0xe908, 0xe226,
         0xf097, 0xe92e, 0xe037, 0xe047, 0xe1d3, 0xe15e, 0xe8af, 0xe145,
         0xf0d4, 0xf0bc, 0xe04b, 0xe0e2, 0xe050, 0xe668, 0xe5cd,
-        0xf10d, 0xe14d, 0xe935,
+        0xf10d, 0xe14d, 0xe935, 0xe707,
     ] {
         if let Some(c) = char::from_u32(cp) {
             if seen.insert(c) {

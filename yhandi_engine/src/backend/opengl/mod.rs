@@ -1,5 +1,15 @@
+/// Return freed heap pages to the OS (font parsing spike above).
+fn trim_heap() {
+    unsafe {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> std::ffi::c_int;
+        }
+        malloc_trim(0);
+    }
+}
+
 use crate::backend::{ImageAtlas, RenderBackend};
-use crate::text::{self, FontAtlas, GlyphMap};
+use crate::text::{self, FontAtlas, GlyphMap, GlyphMetrics};
 use crate::ui::{FontType, TextMeasurer, UiCanvas, UiPrimitive};
 use glam::{Vec2, Vec4};
 use glow::HasContext;
@@ -22,16 +32,13 @@ pub struct OpenGLBackend {
     ubo_uniforms: glow::Buffer,
     font_texture: glow::Texture,
     ui_texture: glow::Texture,
-    sans_font: fontdue::Font,
-    mono_font: fontdue::Font,
-    fallback_fonts: Vec<fontdue::Font>,
     /// Edge of the uploaded font atlas, for UV normalisation.
     font_atlas_size: f32,
     glyphs: GlyphMap,
     image_atlas: ImageAtlas,
     screen_width: u32,
     screen_height: u32,
-    metrics_cache: HashMap<(u32, u64, FontType), fontdue::Metrics>,
+    metrics_cache: HashMap<(u32, u64, FontType), GlyphMetrics>,
     /// Last generation uploaded per image id (video frames change every frame).
     image_generations: HashMap<u32, u64>,
 }
@@ -159,9 +166,11 @@ impl OpenGLBackend {
         let atlas_width = font_atlas.width;
         let atlas_height = font_atlas.height;
         let glyphs = font_atlas.glyphs.clone();
-        let sans_font = font_atlas.sans;
-        let mono_font = font_atlas.mono;
-        let fallback_fonts = font_atlas.fallbacks;
+        drop(font_atlas);
+        // The Font objects are dropped with `font_atlas` at the end of
+        // this function: fontdue keeps every glyph outline in memory
+        // (~30 MB per font), and the backends only need the rasterised
+        // atlas plus the metrics stored in the glyph map.
 
         let font_texture = unsafe {
             let tex = gl.create_texture().unwrap();
@@ -187,6 +196,7 @@ impl OpenGLBackend {
         };
         let image_atlas = ImageAtlas::new(ui_img_size);
 
+        trim_heap();
         Ok((Self {
             gl,
             _gl_context: gl_context,
@@ -198,9 +208,6 @@ impl OpenGLBackend {
             ubo_uniforms,
             font_texture,
             ui_texture,
-            sans_font,
-            mono_font,
-            fallback_fonts,
             font_atlas_size: atlas_width as f32,
             glyphs,
             image_atlas,
@@ -300,14 +307,14 @@ impl RenderBackend for OpenGLBackend {
                         let metrics_atlas = match self.metrics_cache.get(&key_atlas) {
                             Some(metrics) => *metrics,
                             None => {
-                                let metrics = self.font_for(display_c, text_cmd.font_type).metrics(display_c, atlas_font_size);
+                                let metrics = self.glyphs.metrics(display_c, text_cmd.font_type).unwrap_or_default();
                                 self.metrics_cache.insert(key_atlas, metrics);
                                 metrics
                             }
                         };
                         let glyph_scale = text_cmd.size / atlas_font_size;
                         if display_c == ' ' || display_c == '\t' {
-                            cursor_x += metrics_atlas.advance_width * glyph_scale * (if display_c == '\t' { 4.0 } else { 1.0 });
+                            cursor_x += metrics_atlas.advance * glyph_scale * (if display_c == '\t' { 4.0 } else { 1.0 });
                             continue;
                         }
 
@@ -317,13 +324,13 @@ impl RenderBackend for OpenGLBackend {
                         let quad_h = metrics_atlas.height as f32 * glyph_scale;
                         // Keep subpixel positions: rounding every glyph to whole
                         // pixels independently made letter spacing uneven.
-                        let mut rect_y = (text_cmd.position.y - (metrics_atlas.bounds.ymin as f32 + metrics_atlas.height as f32) * glyph_scale) * scale;
-                        let mut rect_x = (cursor_x + metrics_atlas.bounds.xmin as f32 * glyph_scale) * scale;
+                        let mut rect_y = (text_cmd.position.y - (metrics_atlas.ymin + metrics_atlas.height as f32) * glyph_scale) * scale;
+                        let mut rect_x = (cursor_x + metrics_atlas.xmin * glyph_scale) * scale;
 
                         let (start_x, start_y) = self.glyphs.cell_origin(slot);
                         let cell_size = text::CELL_SIZE as f32;
                         let atlas_size = self.font_atlas_size;
-                        let start_y_offset = text::BASELINE_Y - (metrics_atlas.bounds.ymin as f32 + metrics_atlas.height as f32);
+                        let start_y_offset = text::BASELINE_Y - (metrics_atlas.ymin + metrics_atlas.height as f32);
                         let x_offset = (cell_size - metrics_atlas.width as f32) / 2.0;
                         let glyph_tex_x = start_x + x_offset;
                         let glyph_tex_y = start_y + start_y_offset;
@@ -352,7 +359,7 @@ impl RenderBackend for OpenGLBackend {
                             primitive_type: 1,
                             texture_index: 0,
                         });
-                        cursor_x += metrics_atlas.advance_width * glyph_scale;
+                        cursor_x += metrics_atlas.advance * glyph_scale;
                     }
                 }
             }
@@ -400,18 +407,3 @@ impl RenderBackend for OpenGLBackend {
     }
 }
 
-impl OpenGLBackend {
-
-    /// Font that supplied a glyph: the primary font, or the fallback it came
-    /// from. Metrics must come from the same font that was rasterized.
-    fn font_for(&self, c: char, font_type: FontType) -> &fontdue::Font {
-        let primary = match font_type {
-            FontType::SansSerif => &self.sans_font,
-            FontType::Monospace => &self.mono_font,
-        };
-        match self.glyphs.source(c, font_type) {
-            0 => primary,
-            index => self.fallback_fonts.get(index as usize - 1).unwrap_or(primary),
-        }
-    }
-}
