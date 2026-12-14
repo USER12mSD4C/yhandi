@@ -813,13 +813,15 @@ impl VulkanBackend {
 }
 
 impl RenderBackend for VulkanBackend {
-    fn new(event_loop: &winit::event_loop::EventLoop<()>) -> Result<(Self, winit::window::Window), Box<dyn std::error::Error>> {
+    fn new(event_loop: &winit::event_loop::EventLoop<()>, app_name: &str) -> Result<(Self, winit::window::Window), Box<dyn std::error::Error>> {
         use glutin::config::ConfigTemplateBuilder;
         use glutin::prelude::*;
         use glutin_winit::DisplayBuilder;
+        use winit::platform::wayland::WindowAttributesExtWayland;
 
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(
             winit::window::WindowAttributes::default()
+                .with_name(app_name, app_name)
                 .with_title("yhandi IDE")
                 .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 720.0))
                 .with_transparent(false)

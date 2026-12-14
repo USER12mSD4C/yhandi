@@ -85,7 +85,7 @@ fn main() {
     env_logger::init();
     let event_loop = winit::event_loop::EventLoop::new().unwrap();
 
-    let (mut backend, window) = yhandi_engine::backend::vulkan::VulkanBackend::new(&event_loop).unwrap();
+    let (mut backend, window) = yhandi_engine::backend::vulkan::VulkanBackend::new(&event_loop, "yhandi-ide").unwrap();
     let measurer = backend.create_measurer();
 
     let mut mouse_position: Option<glam::Vec2> = None;

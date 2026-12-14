@@ -158,7 +158,10 @@ pub fn sort_primitives_by_layer(primitives: &mut [UiPrimitive]) {
 }
 
 pub trait RenderBackend {
-    fn new(event_loop: &winit::event_loop::EventLoop<()>) -> Result<(Self, winit::window::Window), Box<dyn std::error::Error>> where Self: Sized;
+    /// Create the backend and its window. `app_name` becomes the
+    /// Wayland app-id (and X11 WM_CLASS), so compositors can identify
+    /// and theme the window per application.
+    fn new(event_loop: &winit::event_loop::EventLoop<()>, app_name: &str) -> Result<(Self, winit::window::Window), Box<dyn std::error::Error>> where Self: Sized;
     fn resize(&mut self, width: u32, height: u32) -> Result<(), Box<dyn std::error::Error>>;
     fn draw_frame(&mut self, canvas: &UiCanvas) -> Result<(), Box<dyn std::error::Error>>;
     fn get_screen_size(&self) -> Vec2;
